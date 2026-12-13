@@ -1,0 +1,33 @@
+name: GAMES103 HW4 original shallow waves and two-way bonus
+on:
+  push:
+    branches: [edidada/games103-labs]
+    paths: ['HW4/**', 'validation/hw4/**', 'validation/hw1/UnityMathAdapter.cs', 'validation/prepare_hw4_assets.py', '.github/workflows/hw4.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  numerical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Preserve original scene, CG, grid, constants and eight substeps
+        run: python validation/prepare_hw4_assets.py
+      - name: Compile exact wave source and original drag components; independent oracles and full 100x100 trajectories
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet run --project validation/hw4/Hw4Numerics.csproj --configuration Release -- HW4/results 2>&1 | tee HW4/results/numerical-checks.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: games103-hw4-numerical-and-unitypackage
+          path: HW4/results
+          retention-days: 30

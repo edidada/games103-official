@@ -111,14 +111,32 @@ namespace UnityEngine
         public Vector3[] vertices { get => (Vector3[])storage.Clone(); set => storage = (Vector3[])value.Clone(); }
         public int[] triangles { get; set; } = Array.Empty<int>();
         public Vector2[] uv { get; set; } = Array.Empty<Vector2>();
+        public void Clear() { storage=Array.Empty<Vector3>(); triangles=Array.Empty<int>(); uv=Array.Empty<Vector2>(); }
         public void RecalculateNormals() { }
         public void RecalculateBounds() { }
     }
     public class MeshFilter { public Mesh mesh = new Mesh(); }
-    public class Transform { public Vector3 position = Vector3.zero; public Quaternion rotation = Quaternion.identity; }
+    public class Transform
+    {
+        public Vector3 position = Vector3.zero;
+        public Quaternion rotation = Quaternion.identity;
+        public Vector3 localScale = new Vector3(1,1,1);
+        public Vector3 lossyScale => localScale; // No hierarchy in the numerical fixture.
+        public Vector3 TransformPoint(Vector3 point) => position+Matrix4x4.Rotate(rotation).MultiplyVector(
+            new Vector3(point.x*localScale.x,point.y*localScale.y,point.z*localScale.z));
+        public Vector3 InverseTransformPoint(Vector3 point) => InverseTransformVector(point-position);
+        public Vector3 InverseTransformVector(Vector3 vector)
+        {
+            Vector3 local=Matrix4x4.Rotate(rotation).transpose.MultiplyVector(vector);
+            return new Vector3(local.x/localScale.x,local.y/localScale.y,local.z/localScale.z);
+        }
+    }
     public class GameObject
     {
         public Transform transform = new Transform();
+        readonly Dictionary<Type,object> components = new Dictionary<Type,object>();
+        public T GetComponent<T>() where T:class => components.Values.OfType<T>().FirstOrDefault();
+        public void SetComponent<T>(T component) where T:class { components[typeof(T)]=component; }
         static Dictionary<string, GameObject> objects = new Dictionary<string, GameObject>();
         public static GameObject Find(string name) => objects.TryGetValue(name,out GameObject value) ? value : null;
         public static GameObject SetObject(string name, Vector3 position)
@@ -138,6 +156,9 @@ namespace UnityEngine
         static HashSet<string> pressed = new HashSet<string>();
         public static bool GetKeyDown(string key) => pressed.Contains(key);
         public static bool GetKeyDown(KeyCode key) => pressed.Contains(key.ToString());
+        public static bool GetMouseButtonDown(int button) => throw new NotSupportedException("Numerical adapter does not execute mouse input.");
+        public static bool GetMouseButtonUp(int button) => throw new NotSupportedException("Numerical adapter does not execute mouse input.");
+        public static Vector3 mousePosition => throw new NotSupportedException("Numerical adapter does not execute mouse input.");
         public static void SetFrame(params string[] keys) { pressed.Clear(); foreach (string key in keys) pressed.Add(key); }
     }
 }
