@@ -1,0 +1,33 @@
+name: GAMES103 HW2 original cloth components numerical checks and package
+on:
+  push:
+    branches: [edidada/games103-labs]
+    paths: ['HW2/**', 'validation/hw2/**', 'validation/hw1/UnityMathAdapter.cs', 'validation/prepare_hw2_assets.py', '.github/workflows/hw2.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  numerical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Verify original package and preserve initialization and all other assets
+        run: python validation/prepare_hw2_assets.py
+      - name: Compile exact C# components and run independent numerical oracles and original-grid cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet run --project validation/hw2/Hw2Numerics.csproj --configuration Release -- HW2/results 2>&1 | tee HW2/results/numerical-checks.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: games103-hw2-numerical-and-unitypackage
+          path: HW2/results
+          retention-days: 30

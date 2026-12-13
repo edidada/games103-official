@@ -1,2 +1,3 @@
 HW1/Scripts/*.cs text eol=lf
+HW2/Scripts/*.cs text eol=lf
 *.unitypackage -text -diff

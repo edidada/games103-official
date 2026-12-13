@@ -3,10 +3,18 @@ using NQuaternion = System.Numerics.Quaternion;
 
 namespace UnityEngine
 {
+    public struct Vector2
+    {
+        public float x, y;
+        public Vector2(float first, float second) { x=first; y=second; }
+        public static implicit operator Vector2(Vector3 vector) => new Vector2(vector.x, vector.y);
+    }
+
     public struct Vector3
     {
         public float x, y, z;
         public Vector3(float first, float second, float third) { x = first; y = second; z = third; }
+        public Vector3(float first, float second) : this(first, second, 0) { }
         public static Vector3 zero => new Vector3(0, 0, 0);
         public float sqrMagnitude => x * x + y * y + z * z;
         public float magnitude => MathF.Sqrt(sqrMagnitude);
@@ -99,11 +107,23 @@ namespace UnityEngine
     {
         Vector3[] storage = Array.Empty<Vector3>();
         public Vector3[] vertices { get => (Vector3[])storage.Clone(); set => storage = (Vector3[])value.Clone(); }
+        public int[] triangles { get; set; } = Array.Empty<int>();
+        public Vector2[] uv { get; set; } = Array.Empty<Vector2>();
         public void RecalculateNormals() { }
         public void RecalculateBounds() { }
     }
     public class MeshFilter { public Mesh mesh = new Mesh(); }
     public class Transform { public Vector3 position = Vector3.zero; public Quaternion rotation = Quaternion.identity; }
+    public class GameObject
+    {
+        public Transform transform = new Transform();
+        static Dictionary<string, GameObject> objects = new Dictionary<string, GameObject>();
+        public static GameObject Find(string name) => objects.TryGetValue(name,out GameObject value) ? value : null;
+        public static GameObject SetObject(string name, Vector3 position)
+        {
+            GameObject value=new GameObject(); value.transform.position=position; objects[name]=value; return value;
+        }
+    }
     public class MonoBehaviour
     {
         public Transform transform = new Transform();
