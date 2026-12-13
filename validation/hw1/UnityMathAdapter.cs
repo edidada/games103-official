@@ -130,10 +130,12 @@ namespace UnityEngine
         public MeshFilter filter = new MeshFilter();
         public T GetComponent<T>() => typeof(T) == typeof(MeshFilter) ? (T)(object)filter : throw new NotSupportedException();
     }
+    public enum KeyCode { Space }
     public static class Input
     {
         static HashSet<string> pressed = new HashSet<string>();
         public static bool GetKeyDown(string key) => pressed.Contains(key);
+        public static bool GetKeyDown(KeyCode key) => pressed.Contains(key.ToString());
         public static void SetFrame(params string[] keys) { pressed.Clear(); foreach (string key in keys) pressed.Add(key); }
     }
 }

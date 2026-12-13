@@ -1,0 +1,33 @@
+name: GAMES103 HW3 original FEM components and signed-stretch bonus
+on:
+  push:
+    branches: [edidada/games103-labs]
+    paths: ['HW3/**', 'validation/hw3/**', 'validation/hw1/UnityMathAdapter.cs', 'validation/prepare_hw3_assets.py', '.github/workflows/hw3.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  numerical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Preserve official SVD, mesh, scene and original simulation parameters
+        run: python validation/prepare_hw3_assets.py
+      - name: Compile exact FVM and original SVD with independent numerical checks and full house trajectories
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet run --project validation/hw3/Hw3Numerics.csproj --configuration Release -- HW3/results hw3-assets 2>&1 | tee HW3/results/numerical-checks.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: games103-hw3-numerical-and-unitypackage
+          path: HW3/results
+          retention-days: 30
