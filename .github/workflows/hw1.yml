@@ -1,0 +1,33 @@
+name: GAMES103 HW1 original components numerical checks and package
+on:
+  push:
+    branches: [edidada/games103-labs]
+    paths: ['HW1/Scripts/**', 'validation/**', '.github/workflows/hw1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  numerical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Verify original assets and replace only the two script payloads
+        run: python validation/prepare_hw1_assets.py
+      - name: Compile exact Unity component sources with the explicit numerical adapter
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet run --project validation/hw1/Hw1Numerics.csproj --configuration Release -- HW1/results hw1-assets/bunny.obj 2>&1 | tee HW1/results/numerical-checks.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: games103-hw1-numerical-and-unitypackage
+          path: HW1/results
+          retention-days: 30
