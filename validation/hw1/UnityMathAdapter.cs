@@ -100,7 +100,9 @@ namespace UnityEngine
         public static float Acos(float value) => MathF.Acos(value);
         public static float Cos(float value) => MathF.Cos(value);
         public static float Abs(float value) => MathF.Abs(value);
-        public static float Max(float left, float right) => MathF.Max(left, right);
+        // UnityCsReference/Runtime/Export/Math/Mathf.cs uses comparison selection.
+        // Unlike MathF.Max, a NaN in the first argument selects the second one.
+        public static float Max(float left, float right) => left > right ? left : right;
     }
 
     public class Mesh

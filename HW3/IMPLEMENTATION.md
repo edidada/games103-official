@@ -18,9 +18,13 @@ The public usePrincipalStretchStress Inspector flag enables the bonus. The exact
 original approximate SVD gives F=U*diag(s)*V^T. Signed stretches are retained,
 including inverted inputs. With e_i=(s_i^2-1)/2 and trace=sum(e_i), the principal
 derivative is p_i=s_i*(2*stiffness_1*e_i+stiffness_0*trace), and P=U*diag(p)*V^T.
-The exact zero deformation returns its analytic zero first-PK stress to avoid
-undefined divisions inside the original SVD. No direct-stress fallback is used
-for other bonus inputs. Numerical comparison reports the original SVD's error.
+Zero, rank-deficient and inverted deformations use the original SVD too. No
+direct-stress fallback is used for bonus inputs. Numerical comparison reports
+the original SVD's error. The numerical adapter uses Unity's comparison-select
+Mathf.Max behavior, including ordered NaN and signed-zero behavior, as verified
+against Unity's official C# reference source. The initial .NET MathF.Max mapping
+was incorrect for the original SVD's zero-pivot guard; that failed run is retained
+as evidence, not presented as a solver success.
 
 Original dt=0.003, mass=1, stiffness_0=20000, stiffness_1=5000, damp=0.999 and
 10 substeps per Update are retained. Each substep resets gravity, accumulates

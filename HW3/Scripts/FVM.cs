@@ -173,12 +173,6 @@ public class FVM : MonoBehaviour
     {
         if (usePrincipalStretchStress)
         {
-            float norm_squared=0;
-            for (int row=0; row<3; row++)
-            for (int column=0; column<3; column++) norm_squared+=F[row,column]*F[row,column];
-            // The exact collapsed state has zero first PK stress; the provided
-            // approximate SVD uses divisions that are undefined for the zero matrix.
-            if (norm_squared==0) return Matrix4x4.zero;
             Matrix4x4 U=Matrix4x4.zero, sigma=Matrix4x4.zero, W=Matrix4x4.zero;
             svd.svd(F,ref U,ref sigma,ref W);
             float strain_trace=0;

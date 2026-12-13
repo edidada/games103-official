@@ -16,6 +16,7 @@ class Program
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         Output=Path.GetFullPath(args[0]); Directory.CreateDirectory(Output);
         Directory.SetCurrentDirectory(Path.GetFullPath(args[1]));
+        Check("adapter_unity_max_nan_argument_order_and_signed_zero",AdapterMax);
         Check("edge_column_convention_inverse_and_signed_reference_volume",EdgeMatrices);
         Check("original_400_nodes_1389_tetrahedra_reference_and_render_mapping",OriginalReference);
         Check("direct_and_signed_stretch_stress_vs_independent_energy_derivatives",StressOracle);
@@ -54,6 +55,13 @@ class Program
         catch(TargetInvocationException error) { throw error.InnerException??error; }
     }
     static FVM Create() { Input.SetFrame(); var c=new FVM(); Call(c,"Start"); return c; }
+    static void AdapterMax() {
+        Near(Mathf.Max(float.NaN,1e-6f),1e-6f,0,"Unity Max NaN first selects second");
+        Assert(float.IsNaN(Mathf.Max(1e-6f,float.NaN)),"Unity Max NaN second selects second");
+        Near(Mathf.Max(-2,-3),-2,0,"ordinary Max");
+        float negativeZero=BitConverter.Int32BitsToSingle(unchecked((int)0x80000000));
+        Assert(BitConverter.SingleToInt32Bits(Mathf.Max(0,negativeZero))==unchecked((int)0x80000000),"equal values select second signed zero");
+    }
     static FVM Fixture(Vector3[] positions,int[] tets) {
         var c=new FVM(); int count=positions.Length,nt=tets.Length/4;
         Set(c,"X",(Vector3[])positions.Clone()); Set(c,"number",count); Set(c,"Tet",tets); Set(c,"tet_number",nt);
