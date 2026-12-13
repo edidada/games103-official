@@ -168,7 +168,7 @@ public class wave_motion : MonoBehaviour
         //Step 1:
         for (int i=0; i<size; i++)
         for (int j=0; j<size; j++)
-            new_h[i,j]=h[i,j]+damping*(h[i,j]-old_h[i,j])+rate*Laplacian(h,i,j);
+            new_h[i,j]=(float)((double)h[i,j]+damping*((double)h[i,j]-old_h[i,j])+rate*Laplacian(h,i,j));
 
         //Step 2: Block->Water coupling
         Build_Contact_Mask(new_h);
@@ -177,7 +177,7 @@ public class wave_motion : MonoBehaviour
         for (int i=0; i<size; i++)
         for (int j=0; j<size; j++) vh[i,j]*=gamma;
         for (int i=0; i<size; i++)
-        for (int j=0; j<size; j++) new_h[i,j]+=rate*Laplacian(vh,i,j);
+        for (int j=0; j<size; j++) new_h[i,j]=(float)((double)new_h[i,j]+rate*Laplacian(vh,i,j));
 
         //Step 3
         for (int i=0; i<size; i++)
@@ -191,14 +191,16 @@ public class wave_motion : MonoBehaviour
         if (twoWayCoupling) Update_Bodies();
     }
 
-    float Laplacian(float[,] field,int i,int j)
+    double Laplacian(float[,] field,int i,int j)
     {
         // Missing neighbors equal the boundary column (zero normal derivative).
-        float value=0;
-        if (i>0) value+=field[i-1,j]-field[i,j];
-        if (i<size-1) value+=field[i+1,j]-field[i,j];
-        if (j>0) value+=field[i,j-1]-field[i,j];
-        if (j<size-1) value+=field[i,j+1]-field[i,j];
+        // Accumulate differences and the recurrence in double precision to
+        // reduce cancellation-driven mean-water drift over many float steps.
+        double value=0;
+        if (i>0) value+=(double)field[i-1,j]-field[i,j];
+        if (i<size-1) value+=(double)field[i+1,j]-field[i,j];
+        if (j>0) value+=(double)field[i,j-1]-field[i,j];
+        if (j<size-1) value+=(double)field[i,j+1]-field[i,j];
         return value;
     }
 
