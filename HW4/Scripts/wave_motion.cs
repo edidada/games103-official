@@ -32,6 +32,7 @@ public class wave_motion : MonoBehaviour
     public float blockMass = 0.2f;
     float body_dt = 0.004f;
     float pressure_force_scale = 1;
+    double maximum_volume_roundoff_correction;
 
 
     // Use this for initialization
@@ -180,6 +181,7 @@ public class wave_motion : MonoBehaviour
         for (int j=0; j<size; j++) new_h[i,j]=(float)((double)new_h[i,j]+rate*Laplacian(vh,i,j));
 
         //Step 3
+        Preserve_Volume(old_h,h,new_h);
         for (int i=0; i<size; i++)
         for (int j=0; j<size; j++)
         {
@@ -189,6 +191,38 @@ public class wave_motion : MonoBehaviour
 
         //Step 4: Water->Block coupling.
         if (twoWayCoupling) Update_Bodies();
+    }
+
+    void Preserve_Volume(float[,] previous,float[,] current,float[,] next)
+    {
+        // Both Neumann Laplacians sum to zero. The exact recurrence therefore
+        // has this known zero-frequency mode. Restore only float rounding loss;
+        // preserve nonzero mean velocity instead of forcing the pool to zero.
+        double current_sum=0,previous_sum=0,next_sum=0;
+        for (int i=0; i<size; i++)
+        for (int j=0; j<size; j++)
+        {
+            current_sum+=current[i,j]; previous_sum+=previous[i,j]; next_sum+=next[i,j];
+        }
+        double target=current_sum+damping*(current_sum-previous_sum);
+        double correction=(target-next_sum)/(size*size);
+        next_sum=0;
+        int ri=0,rj=0;
+        float smallest=float.PositiveInfinity;
+        for (int i=0; i<size; i++)
+        for (int j=0; j<size; j++)
+        {
+            float before=next[i,j];
+            next[i,j]=(float)((double)before+correction);
+            maximum_volume_roundoff_correction=Math.Max(maximum_volume_roundoff_correction,Math.Abs((double)next[i,j]-before));
+            next_sum+=next[i,j];
+            if (Math.Abs(next[i,j])<smallest) { smallest=Math.Abs(next[i,j]); ri=i; rj=j; }
+        }
+        // A second quantization may erase some uniform increments. Put its
+        // residual in the column with the finest float resolution.
+        float remainder_before=next[ri,rj];
+        next[ri,rj]=(float)((double)remainder_before+target-next_sum);
+        maximum_volume_roundoff_correction=Math.Max(maximum_volume_roundoff_correction,Math.Abs((double)next[ri,rj]-remainder_before));
     }
 
     double Laplacian(float[,] field,int i,int j)

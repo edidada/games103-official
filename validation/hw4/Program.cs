@@ -295,6 +295,20 @@ static class Program
         Near(error,0,2e-7,"r branch, scalar eight-step oracle and mesh writeback");
         return new { row=i,column=j,amplitude=amount,maximum_height_error=error,unity_rng_identity_claimed=false };
     }
+    static object VolumeRoundoffMode()
+    {
+        var f=new Fixture(19,false); var h=new float[19,19];var old=new float[19,19];var next=new float[19,19];
+        for(int i=0;i<19;i++) for(int j=0;j<19;j++) { h[i,j]=.25f+(float)Math.Sin(i*1.7+j)*.02f;old[i,j]=h[i,j]-.001f; }
+        double before=Sum(h),previous=Sum(old),maximumModeError=0;
+        for(int step=0;step<256;step++)
+        {
+            double expected=before+f.Field<float>("damping")*(before-previous);f.Step(old,h,next);
+            double actual=Sum(h);maximumModeError=Math.Max(maximumModeError,Math.Abs(actual-expected));previous=before;before=actual;
+        }
+        Near(maximumModeError,0,1e-7,"nonzero mean velocity follows damped zero-mode recurrence");Require(before>100,"nonzero mode was not reset to zero");
+        double correction=f.Field<double>("maximum_volume_roundoff_correction");Near(correction,0,1e-5,"roundoff-only point correction");
+        return new { substeps=256,nonzero_mean_velocity=true,maximum_zero_mode_error=maximumModeError,maximum_point_roundoff_correction=correction };
+    }
     static double Residual(Fixture f)
     {
         int n=f.N;var mask=f.Field<bool[,]>("cg_mask");var b=f.Field<float[,]>("b");var p=f.Field<float[,]>("vh");double sum=0,rhs=0,gamma=f.Field<float>("gamma");
@@ -350,11 +364,13 @@ static class Program
             csv.WriteLine(string.Join(",",row.Select(v=>v.ToString("R",CultureInfo.InvariantCulture))));
         }
         File.WriteAllText(Path.Combine(output,$"{mode}-final.json"),JsonSerializer.Serialize(new { grid=100,spacing=.1,heights=vertices.Select(v=>v.y).ToArray(),bodies=f.Bodies.Select(body=>new { position=body.transform.position,rotation=body.transform.rotation,scale=body.transform.localScale }).ToArray() },Json));
-        var summary=new { mode,frames=totalFrames,substeps=totalFrames*8,vertices=10000,minimum_height=minHeight,maximum_height=maxHeight,maximum_sum_height_drift=maxVolume,maximum_virtual_height=maxPressure,maximum_relative_cg_residual=maxResidual,cube_contact_frames=contactFrames0,block_contact_frames=contactFrames1,maximum_body_speed=maxSpeed,maximum_angular_speed=maxAngular,maximum_quaternion_norm_error=maxOrientationError,final_cube_position=f.Bodies[0].transform.position,final_block_position=f.Bodies[1].transform.position };
+        double roundoff=f.Field<double>("maximum_volume_roundoff_correction");
+        var summary=new { mode,frames=totalFrames,substeps=totalFrames*8,vertices=10000,minimum_height=minHeight,maximum_height=maxHeight,maximum_sum_height_drift=maxVolume,maximum_point_roundoff_correction=roundoff,maximum_virtual_height=maxPressure,maximum_relative_cg_residual=maxResidual,cube_contact_frames=contactFrames0,block_contact_frames=contactFrames1,maximum_body_speed=maxSpeed,maximum_angular_speed=maxAngular,maximum_quaternion_norm_error=maxOrientationError,final_cube_position=f.Bodies[0].transform.position,final_block_position=f.Bodies[1].transform.position };
         File.WriteAllText(Path.Combine(output,$"{mode}-summary.json"),JsonSerializer.Serialize(summary,Json));
         // These are numerical integrity checks, not a claimed course grading rubric.
         Require(maxHeight-minHeight>1e-4,"nontrivial water motion");
         Near(maxVolume,0,.002,"conservation of total column height over 2880 steps");
+        Near(roundoff,0,1e-5,"roundoff correction does not replace the wave dynamics");
         Require(maxResidual<2e-4,"masked CG residual");
         if(!free) Require(contactFrames0>0&&contactFrames1>0&&maxPressure>0,"both original blocks coupled");
         if(twoWay) Require(maxSpeed>.01&&maxAngular>1e-5,"two-way translation and torque actually exercised");
@@ -373,6 +389,7 @@ static class Program
         Check("masked coupling identity and volume conservation",CouplingIdentity);
         Check("pressure force torque world inertia and drag",WrenchAndRigidStep);
         Check("actual r key load writeback against scalar oracle",ActualRKeyPath);
+        Check("float roundoff restoration preserves nonzero mean velocity",VolumeRoundoffMode);
         foreach(string mode in new[]{"free","static","moving","two-way"}) Check($"full 100x100 360-frame {mode}",()=>FullTrajectory(mode));
         var summary=new { checks=results.Count,passed=results.Count-failed,failed,unity_engine_executed=false,adapter="System.Numerics plus analytic oriented-box geometry; no renderer, PhysX or mouse/camera execution",results };
         File.WriteAllText(Path.Combine(output,"summary.json"),JsonSerializer.Serialize(summary,Json));
