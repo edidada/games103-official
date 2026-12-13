@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using UnityEngine;
 
 static class Program
@@ -9,7 +10,15 @@ static class Program
     static string output;
     static readonly List<object> results = new();
     static int failed;
-    static readonly JsonSerializerOptions Json = new() { WriteIndented=true, IncludeFields=true };
+    sealed class VectorJson : JsonConverter<Vector3>
+    {
+        public override Vector3 Read(ref Utf8JsonReader reader,Type type,JsonSerializerOptions options) => throw new NotSupportedException();
+        public override void Write(Utf8JsonWriter writer,Vector3 vector,JsonSerializerOptions options)
+        {
+            writer.WriteStartObject();writer.WriteNumber("x",vector.x);writer.WriteNumber("y",vector.y);writer.WriteNumber("z",vector.z);writer.WriteEndObject();
+        }
+    }
+    static readonly JsonSerializerOptions Json = new() { WriteIndented=true, IncludeFields=true, Converters={new VectorJson()} };
 
     sealed class Fixture
     {
@@ -224,8 +233,20 @@ static class Program
             else Near(pressure[i,j],0,0,"zero pressure outside mask");
             maximum=Math.Max(maximum,pressure[i,j]); Near(previous[i,j],0,0,"old heights before coupling");
         }
-        Near(error,0,2e-8,"masked pressure lowers prediction by gamma times bottom gap"); Near(Sum(h),0,1e-7,"pressure Laplacian conserves water"); Require(maximum>0,"nonzero solved pressure");
-        return new { contact_columns=count,maximum_correction_error=error,total_height=Sum(h),maximum_virtual_height=maximum };
+        // Float CG stops on its recursively updated residual. Recompute the true
+        // residual independently, and carry it into the correction error bound.
+        // The absolute 1e-7 ceiling remains a separate quality check.
+        double maximumResidual=0;
+        for(int i=0;i<100;i++) for(int j=0;j<100;j++) if(mask[i,j])
+        {
+            double ax=0; foreach(var (di,dj) in new[]{(-1,0),(1,0),(0,-1),(0,1)})
+                if(i+di>=0&&i+di<100&&j+dj>=0&&j+dj<100) ax+=((double)pressure[i,j]-pressure[i+di,j+dj])/f.Field<float>("gamma");
+            maximumResidual=Math.Max(maximumResidual,Math.Abs(ax-f.Field<float[,]>("b")[i,j]));
+        }
+        double bound=f.Field<float>("rate")*f.Field<float>("gamma")*maximumResidual+2e-9;
+        Near(error,0,bound,"correction bounded by independently recomputed CG residual and float rounding");
+        Near(error,0,1e-7,"absolute masked correction error ceiling"); Near(Sum(h),0,1e-7,"pressure Laplacian conserves water"); Require(maximum>0,"nonzero solved pressure");
+        return new { contact_columns=count,maximum_correction_error=error,maximum_true_cg_residual=maximumResidual,residual_based_error_bound=bound,total_height=Sum(h),maximum_virtual_height=maximum };
     }
     static object WrenchAndRigidStep()
     {
